@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Sistema de planificación de turnos con programación por restricciones (CP-SAT) para la asignación óptima de asesores.">
+    <title>Planificador de Turnos | CP-SAT Optimizer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+
+    <!-- ===== Navbar ===== -->
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="logo">
+                <div class="logo-icon">📅</div>
+                <div class="logo-text">Shift<span>Planner</span></div>
+            </a>
+            <div class="nav-badge">CP-SAT • OR-Tools</div>
+        </div>
+    </nav>
+
+    <!-- ===== Hero ===== -->
+    <section class="hero">
+        <div class="container">
+            <div class="hero-badge">Sistema de Optimización Activo</div>
+            <h1>
+                Planificación de Turnos<br>
+                <span class="gradient-text">con Inteligencia Artificial</span>
+            </h1>
+            <p class="hero-subtitle">
+                Motor de asignación óptima basado en Programación por Restricciones (CP-SAT).
+                Genera planificaciones mensuales con rotación automática, cobertura total
+                y restricciones de negocio personalizables.
+            </p>
+            <div class="features-row">
+                <div class="feature-chip">
+                    <span class="chip-icon">🔄</span> Rotación Semanal
+                </div>
+                <div class="feature-chip">
+                    <span class="chip-icon">✅</span> Cobertura Total
+                </div>
+                <div class="feature-chip">
+                    <span class="chip-icon">🚫</span> Excluye Domingos y Festivos
+                </div>
+                <div class="feature-chip">
+                    <span class="chip-icon">⚙️</span> Restricciones Configurables
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===== Error Alert ===== -->
+    {% if error %}
+    <section class="container">
+        <div class="alert-error" id="alert-error">
+            <span class="alert-icon">⚠️</span>
+            <span class="alert-text">{{ error }}</span>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- ===== Configuration Card ===== -->
+    <section class="container">
+        <div class="config-card" id="config-section">
+            <div class="config-card-header">
+                <div class="icon-circle">⚙️</div>
+                <div>
+                    <h2>Configuración del Modelo</h2>
+                    <p>Define los parámetros de planificación y ejecuta el solver.</p>
+                </div>
+            </div>
+
+            <form action="/planificar" method="POST" id="planner-form">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="year">Año</label>
+                        <input
+                            type="number"
+                            name="year"
+                            id="year"
+                            min="2024"
+                            max="2030"
+                            value="{{ current_year or 2026 }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="month">Mes</label>
+                        <select name="month" id="month" required>
+                            {% set months = [
+                                (1, 'Enero'), (2, 'Febrero'), (3, 'Marzo'),
+                                (4, 'Abril'), (5, 'Mayo'), (6, 'Junio'),
+                                (7, 'Julio'), (8, 'Agosto'), (9, 'Septiembre'),
+                                (10, 'Octubre'), (11, 'Noviembre'), (12, 'Diciembre')
+                            ] %}
+                            {% for val, name in months %}
+                                <option value="{{ val }}"
+                                    {% if current_month == val %}selected{% endif %}>
+                                    {{ name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <label class="toggle-group" for="restriccion_fija">
+                        <div class="toggle-label">
+                            <span class="title">Restricción de Asesora Fija</span>
+                            <span class="desc">Ana García fija en turno de Apertura todo el mes</span>
+                        </div>
+                        <div class="switch">
+                            <input
+                                type="checkbox"
+                                name="restriccion_fija"
+                                id="restriccion_fija"
+                                {% if restriccion_fija %}checked{% endif %}
+                            >
+                            <span class="slider"></span>
+                        </div>
+                    </label>
+                </div>
+
+                <button type="submit" class="btn-solve" id="btn-solve">
+                    🚀 &nbsp;Generar Planificación Óptima
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- ===== Results ===== -->
+    {% if table_html %}
+    <section class="results-section" id="results-section">
+        <div class="container">
+            <div class="results-header">
+                <h2>📊 Resultados de la Planificación</h2>
+                <p>
+                    {{ summary.month_name }} {{ summary.year }} —
+                    Asignación óptima generada exitosamente
+                </p>
+            </div>
+
+            <!-- Summary Cards -->
+            <div class="summary-grid">
+                <div class="summary-card">
+                    <div class="card-label">Mes Planificado</div>
+                    <div class="card-value indigo">{{ summary.month_name }}</div>
+                </div>
+                <div class="summary-card">
+                    <div class="card-label">Días Laborales</div>
+                    <div class="card-value cyan">{{ summary.total_working_days }}</div>
+                </div>
+                <div class="summary-card">
+                    <div class="card-label">Semanas</div>
+                    <div class="card-value emerald">{{ summary.total_weeks }}</div>
+                </div>
+                <div class="summary-card">
+                    <div class="card-label">Asesora Fija</div>
+                    <div class="card-value {% if summary.restriccion_fija %}rose{% else %}amber{% endif %}">
+                        {% if summary.restriccion_fija %}
+                            {{ summary.asesora_fija.split(' ')[0] }}
+                        {% else %}
+                            Desactivada
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="summary-card">
+                    <div class="card-label">Asesores</div>
+                    <div class="card-value amber">{{ summary.asesores | length }}</div>
+                </div>
+            </div>
+
+            <!-- Data Table -->
+            <div class="table-wrapper">
+                <div class="table-title-bar">
+                    <h3>📋 Asignación Detallada de Turnos</h3>
+                    <span class="record-count">{{ summary.total_working_days }} registros</span>
+                </div>
+                <div class="table-scroll">
+                    {{ table_html | safe }}
+                </div>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- ===== Footer ===== -->
+    <footer class="footer">
+        <div class="container">
+            <p>
+                ShiftPlanner &copy; 2026 — Construido con
+                <a href="https://developers.google.com/optimization" target="_blank">Google OR-Tools</a>,
+                <a href="https://flask.palletsprojects.com/" target="_blank">Flask</a> &amp;
+                <a href="https://pandas.pydata.org/" target="_blank">Pandas</a>
+            </p>
+        </div>
+    </footer>
+
+    <!-- ===== Scroll to results if available ===== -->
+    {% if table_html %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var results = document.getElementById('results-section');
+            if (results) {
+                results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+    </script>
+    {% endif %}
+
+</body>
+</html>
